@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Plan Wsparcia: Misa + Ruch — Mapa Myśli</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      background-color: #1c1a22;
+      color: #f4eff6;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Subtelne tło z delikatną siatką kropek */
+    #viewport {
+      width: 100vw;
+      height: 100vh;
+      position: relative;
+      overflow: hidden;
+      cursor: grab;
+      background-color: #1c1a22;
+      background-image: radial-gradient(rgba(244, 179, 206, 0.12) 1px, transparent 1px);
+      background-size: 28px 28px;
+      touch-action: none;
+    }
+
+    #viewport:active {
+      cursor: grabbing;
+    }
+
+    #world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 1800px;
+      height: 1200px;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    #connectors-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+
+    .connector-path {
+      fill: none;
+      stroke-linecap: round;
+      transition: opacity 0.35s ease, stroke-dashoffset 0.45s ease;
+    }
+
+    /* Węzły mapy myśli */
+    .mind-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.25s ease,
+                  opacity 0.3s ease,
+                  border-color 0.25s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      line-height: 1.3;
+    }
+
+    .mind-node:hover {
+      transform: translate(-50%, -50%) scale(1.04);
+      z-index: 30;
+    }
+
+    .mind-node:active {
+      transform: translate(-50%, -50%) scale(0.98);
+    }
+
+    .node-center {
+      background: linear-gradient(135deg, #2b2635 0%, #231f2b 100%);
+      border: 2.5px solid #f5a9c7;
+      color: #fff6fa;
+      padding: 20px 34px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.03em;
+      box-shadow: 0 12px 35px rgba(245, 169, 199, 0.2), 0 0 0 6px rgba(245, 169, 199, 0.06);
+      z-index: 20;
+      min-width: 270px;
+    }
+
+    .node-branch {
+      padding: 13px 22px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      letter-spacing: 0.02em;
+      z-index: 15;
+      min-width: 210px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+    }
+
+    .node-leaf {
+      padding: 10px 18px;
+      font-weight: 500;
+      font-size: 0.85rem;
+      z-index: 10;
+      max-width: 265px;
+      border-radius: 20px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
+    }
+
+    .node-selected {
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45), 0 12px 28px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    /* Motywy kolorystyczne gałęzi */
+    .theme-pink {
+      background-color: #352732;
+      border: 1.8px solid #f4a7c4;
+      color: #ffdce9;
+    }
+    .theme-pink.node-branch {
+      background: linear-gradient(135deg, #442f3e 0%, #32242e 100%);
+      color: #ffe7f0;
+    }
+
+    .theme-mint {
+      background-color: #243331;
+      border: 1.8px solid #96dcc6;
+      color: #d9f7ed;
+    }
+    .theme-mint.node-branch {
+      background: linear-gradient(135deg, #2b403d 0%, #21302e 100%);
+      color: #e6fbf4;
+    }
+
+    .theme-lavender {
+      background-color: #2c283d;
+      border: 1.8px solid #c3b4f5;
+      color: #ebe5ff;
+    }
+    .theme-lavender.node-branch {
+      background: linear-gradient(135deg, #37314d 0%, #292538 100%);
+      color: #f3efff;
+    }
+
+    .theme-peach {
+      background-color: #382c26;
+      border: 1.8px solid #f5bfa0;
+      color: #ffece0;
+    }
+    .theme-peach.node-branch {
+      background: linear-gradient(135deg, #47372f 0%, #342822 100%);
+      color: #fff2ea;
+    }
+
+    .node-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.75);
+    }
+
+    .badge-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+    }
+
+    /* Pływający panel podpowiedzi */
+    #tip-drawer {
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+
+    /* Custom scrollbar w panelu */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(244, 167, 196, 0.3);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Górny pasek narzędziowy -->
+  <header class="fixed top-3 left-3 right-3 z-40 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="pointer-events-auto flex items-center gap-2.5 bg-[#25222d]/90 backdrop-blur-md border border-[#f4a7c4]/25 px-4 py-2.5 rounded-2xl shadow-lg">
+      <span class="w-2.5 h-2.5 rounded-full bg-[#f4a7c4] animate-pulse"></span>
+      <div>
+        <h1 class="text-sm sm:text-base font-semibold text-[#ffe8f1] leading-tight">Plan Wsparcia: Misa + Ruch</h1>
+        <p class="text-[11px] text-[#b9b0c4] hidden sm:block">Kliknij dowolny węzeł, aby rozwinąć lub zobaczyć konkretne podpowiedzi</p>
+      </div>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-1.5 sm:gap-2 bg-[#25222d]/90 backdrop-blur-md border border-white/10 p-1.5 rounded-2xl shadow-lg">
+      <button id="btn-zoom-out" title="Oddal" class="p-2.5 rounded-xl text-[#e6dfee] hover:bg-white/10 active:scale-95 transition text-sm font-semibold">
+        −
+      </button>
+      <button id="btn-zoom-in" title="Przybliż" class="p-2.5 rounded-xl text-[#e6dfee] hover:bg-white/10 active:scale-95 transition text-sm font-semibold">
+        +
+      </button>
+      <button id="btn-reset" title="Wyśrodkuj widok" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-[#e6dfee] hover:bg-white/10 active:scale-95 transition">
+        Wyśrodkuj
+      </button>
+      <button id="btn-toggle-all" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 text-[#ffe4ef] hover:bg-white/15 active:scale-95 transition">
+        Zwiń / Rozwiń
+      </button>
+      <button id="btn-export-png" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-[#f4a7c4] to-[#e78fb3] text-[#1f1924] hover:brightness-105 active:scale-95 transition shadow-md flex items-center gap-1.5">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+        </svg>
+        <span>Pobierz jako obraz PNG</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Obszar roboczy mapy myśli -->
+  <main id="viewport">
+    <div id="world">
+      <svg id="connectors-svg" viewBox="0 0 1800 1200"></svg>
+      <div id="nodes-layer"></div>
+    </div>
+  </main>
+
+  <!-- Karta z konkretnymi podpowiedziami (dolny / boczny panel) -->
+  <aside id="tip-drawer" class="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[410px] z-40 bg-[#25222d]/95 backdrop-blur-lg border border-[#f4a7c4]/30 rounded-3xl p-4 sm:p-5 shadow-2xl">
+    <div class="flex items-start justify-between gap-3 mb-2">
+      <div class="flex items-center gap-2">
+        <span id="tip-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#f4a7c4]/20 text-[#ffd4e5]">
+          Wskazówka
+        </span>
+        <h2 id="tip-title" class="text-sm sm:text-base font-bold text-white">
+          PLAN WSPARCIA: MISA + RUCH
+        </h2>
+      </div>
+      <button id="btn-close-tip" aria-label="Zamknij podpowiedź" class="p-1.5 rounded-xl text-[#b9b0c4] hover:text-white hover:bg-white/10 transition">
+        ✕
+      </button>
+    </div>
+    <p id="tip-desc" class="text-xs sm:text-sm text-[#d9d2e2] leading-relaxed mb-3">
+      Spokojny plan bez presji i bez liczenia na siłę. Kliknij dowolny węzeł na mapie, żeby rozwinąć gałąź lub podejrzeć proste pomysły na posiłki i lekki ruch.
+    </p>
+    <div id="tip-items" class="grid grid-cols-1 gap-1.5 max-h-40 overflow-y-auto custom-scroll pr-1"></div>
+  </aside>
+
+  <!-- Przycisk ponownego otwarcia karty podpowiedzi, gdy schowana -->
+  <button id="btn-open-tip" class="hidden fixed bottom-4 right-4 z-40 px-4 py-2.5 rounded-2xl bg-[#2a2634]/95 border border-[#f4a7c4]/35 text-xs sm:text-sm font-medium text-[#ffdbe9] shadow-xl hover:bg-[#342f40] transition">
+    Pokaż podpowiedzi
+  </button>
+
+  <!-- Powiadomienie toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#2d2838] border border-[#96dcc6]/40 text-xs sm:text-sm text-[#e6fbf4] shadow-xl opacity-0 pointer-events-none transition-opacity duration-300">
+    Zapisano obraz mapy myśli (PNG)
+  </div>
+
+  <script>
+    // =========================================================================
+    // DANE MAPY MYŚLI (Węzły, Gałęzie, Konkretne pomysły wege i ruch)
+    // =========================================================================
+    const MIND_MAP_DATA = {
+      center: {
+        id: 'center',
+        label: 'PLAN WSPARCIA: MISA + RUCH',
+        x: 900,
+        y: 600,
+        tipTag: 'Główna idea',
+        tipTitle: 'Spokojne wsparcie bez presji',
+        tipDesc: 'Zero rygoru i zero wpychania na siłę. Budujemy komfort w brzuchu, spokojną głowę i lekki bodziec dla ciała.',
+        tipList: [
+          'Jedzenie tylko wtedy, gdy pojawia się głód lub ochota',
+          'Małe porcje + luźne przekąski zamiast wielkich mich',
+          'Delikatny ruch dla lepszego samopoczucia i zdrowej sylwetki'
+        ]
+      },
+      branches: [
+        {
+          id: 'kiedy',
+          label: 'KIEDY I JAK',
+          theme: 'pink',
+          stroke: '#f4a7c4',
+          x: 560,
+          y: 350,
+          expanded: true,
+          tipTag: 'Rytm i nawodnienie',
+          tipTitle: 'Kiedy i jak jeść bez spin',
+          tipDesc: 'Bez sztywnego zegarka — wykorzystujemy momenty, gdy jest przestrzeń i spokój w głowie.',
+          tipList: [
+            'Słuchanie sygnałów głodu zamiast jedzenia pod przymusem',
+            'Małe przekąski w ciągu dnia, gdy duży posiłek przytłacza',
+            'Yerba dla przyjemności + zwykła woda obok, żeby nie tłumić apetytu'
+          ],
+          leaves: [
+            {
+              id: 'kiedy-1',
+              label: 'Jedzenie jak jest głód',
+              x: 250,
+              y: 190,
+              tipTag: 'Komfort',
+              tipTitle: 'Jedzenie jak jest głód',
+              tipDesc: 'Gdy pojawia się nawet lekki głód, warto od razu sięgnąć po coś małego i sprawdzonego, zanim minie.',
+              tipList: ['Mały jogurt lub banan pod ręką', 'Brak czekania aż zrobi się słabo']
+            },
+            {
+              id: 'kiedy-2',
+              label: 'Zero jedzenia na siłę',
+              x: 225,
+              y: 280,
+              tipTag: 'Bezpieczeństwo',
+              tipTitle: 'Zero jedzenia na siłę',
+              tipDesc: 'Wpychanie jedzenia przy braku apetytu wywołuje opór i dyskomfort. Lepiej odpuścić i wrócić za chwilę.',
+              tipList: ['Zawsze możesz przerwać w połowie porcji', 'Zero poczucia winy, gdy wejdzie mniej']
+            },
+            {
+              id: 'kiedy-3',
+              label: 'Małe przekąski w dzień',
+              x: 230,
+              y: 375,
+              tipTag: 'Pomysły na przekąski',
+              tipTitle: 'Lekkie przekąski między posiłkami',
+              tipDesc: 'Kilka małych kęsów daje energię bez uczucia „kamienia” w żołądku.',
+              tipList: [
+                'Wafle ryżowe lub kukurydziane (np. z cienką warstwą serka lub dżemu)',
+                'Garść malin, winogron albo połówka banana',
+                'Mała garść granoli lub kilka orzechów / pestek'
+              ]
+            },
+            {
+              id: 'kiedy-4',
+              label: 'Yerba + woda/płyny – bez tłumienia głodu',
+              x: 265,
+              y: 475,
+              tipTag: 'Nawodnienie',
+              tipTitle: 'Yerba z głową + woda',
+              tipDesc: 'Yerba jest super, ale pita w dużych ilościach na pusty brzuch potrafi przytępić głód. Dobrze dorzucać zwykłą wodę.',
+              tipList: [
+                'Szklanka wody obok matero / kubka z yerbą',
+                'Najlepiej pić yerbę po małym posiłku, a nie zamiast niego'
+              ]
+            }
+          ]
+        },
+        {
+          id: 'cowchodzi',
+          label: 'CO WCHODZI (WEGE)',
+          theme: 'mint',
+          stroke: '#96dcc6',
+          x: 1240,
+          y: 350,
+          expanded: true,
+          tipTag: 'Pomysły na jedzenie (Wege)',
+          tipTitle: 'Lekkie propozycje wegetariańskie',
+          tipDesc: 'Bez ociekania olejem i ciężkiej patelni. Proste, łagodne smaki, które łatwo wchodzą.',
+          tipList: [
+            'Pewniak: jogurt z granolą i malinami (można dodać odrobinę miodu lub banana)',
+            'Mała owsianka na mleku lub napoju roślinnym z owocami',
+            'Bułka lub kromka miękkiego pieczywa z twarożkiem / serkiem śmietankowym',
+            'Wafle ryżowe, owoce jagodowe, mała porcja makaronu lub ryżu w łagodnym sosie'
+          ],
+          leaves: [
+            {
+              id: 'co-1',
+              label: 'Baza: jogurt + granola + maliny',
+              x: 1555,
+              y: 190,
+              tipTag: 'Pewniak dnia',
+              tipTitle: 'Baza: jogurt + granola + maliny',
+              tipDesc: 'Sprawdzony klasyk, który dobrze siada i nie męczy żołądka.',
+              tipList: [
+                'Jogurt naturalny, waniliowy lub skyr',
+                'Chrupiąca granola + świeże lub mrożone maliny',
+                'Opcjonalnie: łyżeczka miodu lub plasterki banana'
+              ]
+            },
+            {
+              id: 'co-2',
+              label: 'Bez zalania olejem / ciężkiego smażenia',
+              x: 1575,
+              y: 285,
+              tipTag: 'Lekkość',
+              tipTitle: 'Bez ciężkiego smażenia na oleju',
+              tipDesc: 'Tłuste potrawy z głębokiego oleju szybko zapychają i zamulają. Stawiamy na gotowanie, pieczenie i świeże dodatki.',
+              tipList: [
+                'Gotowane lub pieczone zamiast smażonego',
+                'Delikatne sosy jogurtowe lub pomidorowe bez ciężkiego tłuszczu'
+              ]
+            },
+            {
+              id: 'co-3',
+              label: 'Łagodne zboża, nabiał, owoce',
+              x: 1565,
+              y: 385,
+              tipTag: 'Konkretne pomysły',
+              tipTitle: 'Łagodne zboża, nabiał i owoce',
+              tipDesc: 'Produkty o delikatnej konsystencji, które nie obciążają brzucha.',
+              tipList: [
+                'Mała owsianka na mleku/napoju owsianym z owocami',
+                'Bułka z twarożkiem, serkiem kremowym lub jajkiem na miękko',
+                'Banany, maliny, borówki, musy owocowe'
+              ]
+            },
+            {
+              id: 'co-4',
+              label: 'Proste małe porcje',
+              x: 1535,
+              y: 480,
+              tipTag: 'Objętość',
+              tipTitle: 'Proste małe porcje',
+              tipDesc: 'Mała miseczka albo pół kanapki wygląda spokojniej i łatwiej ją zjeść bez uczucia przytłoczenia.',
+              tipList: [
+                'Wafle ryżowe z serkiem lub miodem',
+                'Mała porcja makaronu z serkiem / twarożkiem',
+                'Zawsze można dołożyć dokładkę później, jeśli będzie ochota'
+              ]
+            }
+          ]
+        },
+        {
+          id: 'ruch',
+          label: 'RUCH BEZ ZAJAZDU',
+          theme: 'peach',
+          stroke: '#f5bfa0',
+          x: 560,
+          y: 850,
+          expanded: true,
+          tipTag: 'Lekka aktywność',
+          tipTitle: 'Ruch dla frajdy i zdrowej sylwetki',
+          tipDesc: 'Bez zajeżdżania się i bez spalania na siłę. Chodzi o lekki bodziec dla mięśni, lepszy nastrój i apetyt.',
+          tipList: [
+            'Spacerki na luzie (15–30 min) na świeżym powietrzu',
+            'W sezonie: łyżwy rekreacyjnie dla czystej frajdy',
+            'Krótka domówka 2–3x/tyg (10–15 min): przysiady do krzesła, pompki przy ścianie/blacie, delikatne unoszenie grzbietu, krótki plank'
+          ],
+          leaves: [
+            {
+              id: 'ruch-1',
+              label: 'Spacerki na luzie 15–30 min',
+              x: 250,
+              y: 720,
+              tipTag: 'Na co dzień',
+              tipTitle: 'Spacerki na luzie 15–30 min',
+              tipDesc: 'Spokojne tempo ze słuchawkami w uszach — dotlenia, poprawia krążenie i naturalnie budzi apetyt.',
+              tipList: ['Zero pośpiechu i zero liczenia kroków na siłę', 'Jak jest chłodno lub brak sił — wystarczy 10 minut']
+            },
+            {
+              id: 'ruch-2',
+              label: 'W sezonie: łyżwy rekreacyjnie',
+              x: 230,
+              y: 815,
+              tipTag: 'Frajda',
+              tipTitle: 'Łyżwy rekreacyjnie',
+              tipDesc: 'Świetna zabawa, która przy okazji wzmacnia nogi i stabilizację bez poczucia „treningu”.',
+              tipList: ['Jazda dla przyjemności, nie dla spalania kalorii', 'Po lodowisku warto wrzucić coś ciepłego lub małą przekąskę']
+            },
+            {
+              id: 'ruch-3',
+              label: 'Krótka domówka 2–3x/tyg (bez skinny fat)',
+              x: 245,
+              y: 915,
+              tipTag: 'Zestaw domowy (10–15 min)',
+              tipTitle: 'Proste ćwiczenia w domu',
+              tipDesc: '2–3 spokojne serie po kilka powtórzeń — tylko jako sygnał dla mięśni, żeby ciało budowało się zdrowo i jędrnie.',
+              tipList: [
+                'Przysiady do krzesła lub kanapy (6–10 powt.)',
+                'Pompki przy ścianie lub blacie kuchennym (6–10 powt.)',
+                'Delikatne unoszenie grzbietu w leżeniu na brzuchu (6–8 powt.)',
+                'Krótki plank lub deadbug (10–20 sekund na luzie)'
+              ]
+            },
+            {
+              id: 'ruch-4',
+              label: 'Elastycznie pod siłę',
+              x: 280,
+              y: 1010,
+              tipTag: 'Regeneracja',
+              tipTitle: 'Elastycznie pod aktualną siłę',
+              tipDesc: 'Ruch ma dodawać energii, a nie ją zabierać. Jeśli dany dzień jest słabszy, plan dopasowuje się do Ciebie.',
+              tipList: ['Zawsze można zrobić połowę albo samo rozciąganie', 'Nie ćwiczymy na zawrotach głowy ani zaraz po posiłku']
+            }
+          ]
+        },
+        {
+          id: 'zasady',
+          label: 'ZASADY BEZPIECZEŃSTWA',
+          theme: 'lavender',
+          stroke: '#c3b4f5',
+          x: 1240,
+          y: 850,
+          expanded: true,
+          tipTag: 'Spokojna głowa',
+          tipTitle: 'Zasady bezpieczeństwa i komfortu',
+          tipDesc: 'Najważniejsze jest Twoje samopoczucie. Ten plan jest elastyczną mapą drogową, a nie listą obowiązków.',
+          tipList: [
+            'Powolne, naturalne podbijanie bez żadnych gwałtownych skoków',
+            'Zero presji wokół wagi i zero sprawdzania na siłę',
+            'Pełna zgoda na lżejszy dzień, gdy brzuch lub głowa potrzebują odpoczynku'
+          ],
+          leaves: [
+            {
+              id: 'zas-1',
+              label: 'Powolne podbijanie, zero rygoru',
+              x: 1550,
+              y: 720,
+              tipTag: 'Tempo',
+              tipTitle: 'Powolne podbijanie, zero rygoru',
+              tipDesc: 'Organizm potrzebuje czasu, żeby spokojnie przyzwyczaić się do nieco większej ilości energii bez szoku dla żołądka.',
+              tipList: ['Małe kroki co kilka dni zamiast rewolucji', 'Brak sztywnych tabel i nakazów']
+            },
+            {
+              id: 'zas-2',
+              label: 'Brak spiny o wagę / bez wagi na siłę',
+              x: 1575,
+              y: 815,
+              tipTag: 'Spokój',
+              tipTitle: 'Brak spiny o wagę',
+              tipDesc: 'Codzienne wahania wody nic nie znaczą, a ciągłe sprawdzanie tylko psuje humor. Liczy się energia i dobre samopoczucie.',
+              tipList: ['Brak wagi w domu to spokój dla głowy', 'Patrzymy na siłę w ciągu dnia, a nie na cyferki']
+            },
+            {
+              id: 'zas-3',
+              label: 'Elastycznie pod samopoczucie i brzuch',
+              x: 1560,
+              y: 915,
+              tipTag: 'Słuchanie ciała',
+              tipTitle: 'Elastycznie pod brzuch i nastrój',
+              tipDesc: 'Jeśli brzuch jest pełny albo wrażliwy, wybieramy najlżejsze opcje (jogurt, owoc, herbata) i dajemy sobie czas.',
+              tipList: ['Brak pośpiechu podczas jedzenia', 'Komfort trawienny jest zawsze na pierwszym miejscu']
+            },
+            {
+              id: 'zas-4',
+              label: 'Opcja lżejszego dnia',
+              x: 1525,
+              y: 1010,
+              tipTag: 'Luz',
+              tipTitle: 'Opcja lżejszego dnia',
+              tipDesc: 'Każdy ma słabsze dni. Wtedy plan schodzi na minimum — trochę wody, kilka kęsów czegoś ulubionego i odpoczynek.',
+              tipList: ['Jeden lżejszy dzień niczego nie psuje', 'Jutro na spokojnie wracasz do swojego rytmu']
+            }
+          ]
+        }
+      ]
+    };
+
+    // =========================================================================
+    // STAN WIDOKU (Pan, Zoom, Aktywny węzeł)
+    // =========================================================================
+    const viewport = document.getElementById('viewport');
+    const world = document.getElementById('world');
+    const svgLayer = document.getElementById('connectors-svg');
+    const nodesLayer = document.getElementById('nodes-layer');
+
+    let state = {
+      scale: 0.85,
+      panX: 0,
+      panY: 0,
+      isDragging: false,
+      startX: 0,
+      startY: 0,
+      selectedId: 'center',
+      allExpanded: true
+    };
+
+    // =========================================================================
+    // RENDEROWANIE MAPY MYŚLI (DOM + KRZYWE BEZIERA SVG)
+    // =========================================================================
+    function createBezierPath(x1, y1, x2, y2) {
+      const dx = (x2 - x1) * 0.52;
+      return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+    }
+
+    function renderMindMap() {
+      svgLayer.innerHTML = '';
+      nodesLayer.innerHTML = '';
+
+      const center = MIND_MAP_DATA.center;
+
+      // 1. Rysowanie połączeń od centrum do głównych gałęzi
+      MIND_MAP_DATA.branches.forEach(branch => {
+        const mainPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        mainPath.setAttribute('d', createBezierPath(center.x, center.y, branch.x, branch.y));
+        mainPath.setAttribute('stroke', branch.stroke);
+        mainPath.setAttribute('stroke-width', '3.5');
+        mainPath.setAttribute('stroke-opacity', '0.75');
+        mainPath.classList.add('connector-path');
+        svgLayer.appendChild(mainPath);
+
+        // 2. Rysowanie połączeń od gałęzi do liści (podwęzłów)
+        branch.leaves.forEach(leaf => {
+          const leafPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          leafPath.setAttribute('d', createBezierPath(branch.x, branch.y, leaf.x, leaf.y));
+          leafPath.setAttribute('stroke', branch.stroke);
+          leafPath.setAttribute('stroke-width', '2.2');
+          leafPath.setAttribute('stroke-opacity', branch.expanded ? '0.58' : '0');
+          leafPath.classList.add('connector-path');
+          svgLayer.appendChild(leafPath);
+        });
+      });
+
+      // 3. Węzeł centralny
+      const centerEl = createNodeElement(center, 'node-center', null);
+      nodesLayer.appendChild(centerEl);
+
+      // 4. Główne gałęzie oraz ich podwęzły
+      MIND_MAP_DATA.branches.forEach(branch => {
+        const branchEl = createNodeElement(branch, `node-branch theme-${branch.theme}`, branch);
+        nodesLayer.appendChild(branchEl);
+
+        branch.leaves.forEach(leaf => {
+          const leafEl = createNodeElement(
+            leaf,
+            `node-leaf theme-${branch.theme} ${branch.expanded ? '' : 'node-hidden'}`,
+            null
+          );
+          nodesLayer.appendChild(leafEl);
+        });
+      });
+    }
+
+    function createNodeElement(data, className, branchRef) {
+      const el = document.createElement('div');
+      el.className = `mind-node ${className} ${state.selectedId === data.id ? 'node-selected' : ''}`;
+      el.style.left = `${data.x}px`;
+      el.style.top = `${data.y}px`;
+      el.dataset.id = data.id;
+
+      const textSpan = document.createElement('span');
+      textSpan.textContent = data.label;
+      el.appendChild(textSpan);
+
+      // Wskaźnik rozwijania na głównych gałęziach
+      if (branchRef) {
+        const badge = document.createElement('span');
+        badge.className = 'badge-toggle';
+        badge.textContent = branchRef.expanded ? '−' : '+';
+        el.appendChild(badge);
+      }
+
+      // Obsługa kliknięcia (rozróżnienie kliknięcia od przeciągania)
+      let downX = 0;
+      let downY = 0;
+
+      el.addEventListener('pointerdown', (e) => {
+        downX = e.clientX;
+        downY = e.clientY;
+        e.stopPropagation();
+      });
+
+      el.addEventListener('pointerup', (e) => {
+        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (moved < 6) {
+          handleNodeClick(data, branchRef);
+        }
+      });
+
+      return el;
+    }
+
+    function handleNodeClick(data, branchRef) {
+      state.selectedId = data.id;
+      if (branchRef) {
+        branchRef.expanded = !branchRef.expanded;
+      }
+      updateTipDrawer(data);
+      renderMindMap();
+    }
+
+    // =========================================================================
+    // AKTUALIZACJA KARTY PODPOWIEDZI
+    // =========================================================================
+    const tipDrawer = document.getElementById('tip-drawer');
+    const btnOpenTip = document.getElementById('btn-open-tip');
+    const tipPill = document.getElementById('tip-pill');
+    const tipTitle = document.getElementById('tip-title');
+    const tipDesc = document.getElementById('tip-desc');
+    const tipItems = document.getElementById('tip-items');
+
+    function updateTipDrawer(data) {
+      tipPill.textContent = data.tipTag || 'Podpowiedź';
+      tipTitle.textContent = data.tipTitle || data.label;
+      tipDesc.textContent = data.tipDesc || '';
+
+      tipItems.innerHTML = '';
+      if (Array.isArray(data.tipList)) {
+        data.tipList.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'flex items-start gap-2 bg-white/5 border border-white/5 rounded-xl px-3 py-2 text-xs text-[#efe9f5]';
+          row.innerHTML = `<span class="text-[#f4a7c4] font-bold mt-0.5">•</span><span>${item}</span>`;
+          tipItems.appendChild(row);
+        });
+      }
+
+      // Upewnij się, że panel jest widoczny po kliknięciu węzła
+      tipDrawer.classList.remove('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
+      btnOpenTip.classList.add('hidden');
+    }
+
+    document.getElementById('btn-close-tip').addEventListener('click', () => {
+      tipDrawer.classList.add('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
+      btnOpenTip.classList.remove('hidden');
+    });
+
+    btnOpenTip.addEventListener('click', () => {
+      tipDrawer.classList.remove('translate-y-[120%]', 'opacity-0', 'pointer-events-none');
+      btnOpenTip.classList.add('hidden');
+    });
+
+    // =========================================================================
+    // STEROWANIE WIDOKIEM (PAN & ZOOM + DOTYK)
+    // =========================================================================
+    function applyTransform() {
+      world.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.scale})`;
+    }
+
+    function centerView() {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      // Dopasowanie skali do ekranu (szczególnie na mobile)
+      const fitScale = Math.min(vw / 1720, vh / 1120);
+      state.scale = Math.max(0.36, Math.min(0.95, fitScale * 1.05));
+      state.panX = (vw - 1800 * state.scale) / 2;
+      state.panY = (vh - 1200 * state.scale) / 2 - (vw < 640 ? 45 : 10);
+      applyTransform();
+    }
+
+    function zoomAtCenter(factor) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const cx = vw / 2;
+      const cy = vh / 2;
+
+      const newScale = Math.max(0.3, Math.min(1.8, state.scale * factor));
+      const ratio = newScale / state.scale;
+
+      state.panX = cx - (cx - state.panX) * ratio;
+      state.panY = cy - (cy - state.panY) * ratio;
+      state.scale = newScale;
+      applyTransform();
+    }
+
+    viewport.addEventListener('pointerdown', (e) => {
+      state.isDragging = true;
+      state.startX = e.clientX - state.panX;
+      state.startY = e.clientY - state.panY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!state.isDragging) return;
+      state.panX = e.clientX - state.startX;
+      state.panY = e.clientY - state.startY;
+      applyTransform();
+    });
+
+    window.addEventListener('pointerup', () => {
+      state.isDragging = false;
+    });
+
+    viewport.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.1 : 0.9;
+      const newScale = Math.max(0.3, Math.min(1.8, state.scale * factor));
+      const ratio = newScale / state.scale;
+
+      state.panX = e.clientX - (e.clientX - state.panX) * ratio;
+      state.panY = e.clientY - (e.clientY - state.panY) * ratio;
+      state.scale = newScale;
+      applyTransform();
+    }, { passive: false });
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => zoomAtCenter(1.18));
+    document.getElementById('btn-zoom-out').addEventListener('click', () => zoomAtCenter(0.84));
+    document.getElementById('btn-reset').addEventListener('click', centerView);
+
+    document.getElementById('btn-toggle-all').addEventListener('click', () => {
+      state.allExpanded = !state.allExpanded;
+      MIND_MAP_DATA.branches.forEach(b => b.expanded = state.allExpanded);
+      renderMindMap();
+    });
+
+    window.addEventListener('resize', centerView);
+
+    // =========================================================================
+    // EKSPORT CZYSTEJ MAPY MYŚLI DO OBRAZU PNG (HTML5 CANVAS)
+    // =========================================================================
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    function wrapCanvasText(ctx, text, maxWidth) {
+      const words = text.split(' ');
+      const lines = [];
+      let current = '';
+
+      words.forEach(word => {
+        const test = current ? `${current} ${word}` : word;
+        if (ctx.measureText(test).width > maxWidth && current) {
+          lines.push(current);
+          current = word;
+        } else {
+          current = test;
+        }
+      });
+      if (current) lines.push(current);
+      return lines;
+    }
+
+    function exportMindMapToPNG() {
+      const width = 1800;
+      const height = 1200;
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      // 1. Tło ciemny antracyt + subtelne kropki
+      ctx.fillStyle = '#1c1a22';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = 'rgba(244, 179, 206, 0.11)';
+      for (let gx = 28; gx < width; gx += 28) {
+        for (let gy = 28; gy < height; gy += 28) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 2. Nagłówek w rogu grafiki
+      ctx.fillStyle = '#b9b0c4';
+      ctx.font = '500 18px Inter, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText('Spokojny przewodnik • Bez presji i bez liczenia na siłę', 54, 56);
+
+      const palette = {
+        pink: { bg: '#352732', border: '#f4a7c4', text: '#ffe4ef' },
+        mint: { bg: '#243331', border: '#96dcc6', text: '#e2faf2' },
+        peach: { bg: '#382c26', border: '#f5bfa0', text: '#fff0e6' },
+        lavender: { bg: '#2c283d', border: '#c3b4f5', text: '#f0ecff' }
+      };
+
+      const center = MIND_MAP_DATA.center;
+
+      // 3. Krzywe Beziera na Canvasie
+      MIND_MAP_DATA.branches.forEach(branch => {
+        ctx.save();
+        ctx.strokeStyle = branch.stroke;
+        ctx.globalAlpha = 0.8;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        const dx1 = (branch.x - center.x) * 0.52;
+        ctx.moveTo(center.x, center.y);
+        ctx.bezierCurveTo(center.x + dx1, center.y, branch.x - dx1, branch.y, branch.x, branch.y);
+        ctx.stroke();
+        ctx.restore();
+
+        branch.leaves.forEach(leaf => {
+          ctx.save();
+          ctx.strokeStyle = branch.stroke;
+          ctx.globalAlpha = 0.6;
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          const dx2 = (leaf.x - branch.x) * 0.52;
+          ctx.moveTo(branch.x, branch.y);
+          ctx.bezierCurveTo(branch.x + dx2, branch.y, leaf.x - dx2, leaf.y, leaf.x, leaf.y);
+          ctx.stroke();
+          ctx.restore();
+        });
+      });
+
+      // 4. Rysowanie liści (podwęzłów)
+      MIND_MAP_DATA.branches.forEach(branch => {
+        const colors = palette[branch.theme];
+        branch.leaves.forEach(leaf => {
+          ctx.font = '500 17px Inter, sans-serif';
+          const lines = wrapCanvasText(ctx, leaf.label, 240);
+          const lineHeight = 22;
+          const padX = 22;
+          const padY = 14;
+          const textW = Math.max(...lines.map(l => ctx.measureText(l).width));
+          const boxW = textW + padX * 2;
+          const boxH = lines.length * lineHeight + padY * 2;
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+          ctx.shadowBlur = 14;
+          ctx.shadowOffsetY = 6;
+          roundRectPath(ctx, leaf.x - boxW / 2, leaf.y - boxH / 2, boxW, boxH, 22);
+          ctx.fillStyle = colors.bg;
+          ctx.fill();
+          ctx.restore();
+
+          roundRectPath(ctx, leaf.x - boxW / 2, leaf.y - boxH / 2, boxW, boxH, 22);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = colors.border;
+          ctx.stroke();
+
+          ctx.fillStyle = colors.text;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          lines.forEach((line, idx) => {
+            const offsetY = (idx - (lines.length - 1) / 2) * lineHeight;
+            ctx.fillText(line, leaf.x, leaf.y + offsetY);
+          });
+        });
+      });
+
+      // 5. Rysowanie 4 głównych gałęzi
+      MIND_MAP_DATA.branches.forEach(branch => {
+        const colors = palette[branch.theme];
+        ctx.font = '700 19px Inter, sans-serif';
+        const textW = ctx.measureText(branch.label).width;
+        const boxW = Math.max(230, textW + 48);
+        const boxH = 54;
+
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 8;
+        roundRectPath(ctx, branch.x - boxW / 2, branch.y - boxH / 2, boxW, boxH, 27);
+        ctx.fillStyle = colors.bg;
+        ctx.fill();
+        ctx.restore();
+
+        roundRectPath(ctx, branch.x - boxW / 2, branch.y - boxH / 2, boxW, boxH, 27);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = colors.border;
+        ctx.stroke();
+
+        ctx.fillStyle = colors.text;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(branch.label, branch.x, branch.y);
+      });
+
+      // 6. Rysowanie centralnego węzła
+      ctx.font = '700 23px Inter, sans-serif';
+      const cTextW = ctx.measureText(center.label).width;
+      const cBoxW = cTextW + 72;
+      const cBoxH = 74;
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(245, 169, 199, 0.28)';
+      ctx.shadowBlur = 28;
+      roundRectPath(ctx, center.x - cBoxW / 2, center.y - cBoxH / 2, cBoxW, cBoxH, 37);
+      ctx.fillStyle = '#282332';
+      ctx.fill();
+      ctx.restore();
+
+      roundRectPath(ctx, center.x - cBoxW / 2, center.y - cBoxH / 2, cBoxW, cBoxH, 37);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#f5a9c7';
+      ctx.stroke();
+
+      ctx.fillStyle = '#fff5f9';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(center.label, center.x, center.y);
+
+      // 7. Pobranie pliku PNG
+      const link = document.createElement('a');
+      link.download = 'plan_wsparcia_mapa_mysli.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+
+      showToast('Zapisano obraz mapy myśli (PNG)');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2600);
+    }
+
+    document.getElementById('btn-export-png').addEventListener('click', exportMindMapToPNG);
+
+    // =========================================================================
+    // INICJALIZACJA
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderMindMap();
+      updateTipDrawer(MIND_MAP_DATA.center);
+      centerView();
+    });
+  </script>
+</body>
+</html>
